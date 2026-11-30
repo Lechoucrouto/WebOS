@@ -119,7 +119,7 @@ impl Kernel {
             fs,
             explorer_dir: String::from("C:/usr"),
             selected_path: Some(String::from("C:/usr/snake.wbml")),
-            boot_time_ms: hw.uptime_ms() as u64,
+            boot_time_ms: hw.now_ms() as u64,
         };
 
         hw.serial_log("[WebOS] Booted v0.6.0 Persistent Storage + Settings.");
@@ -1618,7 +1618,7 @@ impl Kernel {
     }
 
     pub fn render(&mut self, hw: &dyn Hardware) {
-        let now_ms = hw.uptime_ms() as u64;
+        let now_ms = hw.now_ms() as u64;
         let elapsed_ms = now_ms.saturating_sub(self.boot_time_ms);
         let blink_on = (now_ms / 500) % 2 == 0;
 

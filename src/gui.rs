@@ -82,6 +82,7 @@ pub struct EditorState {
     pub cursor_line: usize,
     pub cursor_col: usize,
     pub scroll_y: usize,
+    pub scroll_x: usize,
     pub status: String,
     pub built_wbo_path: Option<String>,
     pub live_runtime: Option<DeclarativeRuntime>,
