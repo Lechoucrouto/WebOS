@@ -34,129 +34,189 @@
       image-rendering: pixelated;
       outline: none;
     }
+
+    #boot-log {
+      position: fixed;
+      inset: 16px;
+      padding: 16px;
+      background: rgba(10, 15, 26, 0.92);
+      border: 1px solid #30363d;
+      color: #58f284;
+      font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre-wrap;
+      word-break: break-word;
+      z-index: 9999;
+      pointer-events: none;
+    }
+
+    #boot-log.error {
+      border-color: #f85149;
+      color: #ff7b72;
+    }
   </style>
 </head>
 <body>
   <div id="screen-wrap">
     <canvas id="os-canvas" tabindex="0"></canvas>
   </div>
+  <pre id="boot-log">Initializing WebOS...</pre>
+
+  <script>
+    const logEl = document.getElementById("boot-log");
+    function showStatus(msg, isError = false) {
+      logEl.style.display = "block";
+      if (isError) logEl.classList.add("error");
+      logEl.textContent += "\n" + msg;
+    }
+    window.addEventListener("error", (e) => {
+      showStatus("JS Error: " + (e.error?.stack || e.message), true);
+    });
+    window.addEventListener("unhandledrejection", (e) => {
+      showStatus("Unhandled Promise Rejection: " + (e.reason?.stack || e.reason), true);
+    });
+    if (location.protocol === "file:") {
+      showStatus("Warning: Opened via file:// — browsers block WASM modules without an HTTP server.", true);
+    }
+  </script>
 
   <script type="module">
     import init, { boot_webos } from "./pkg/webos.js";
 
     async function main() {
-      const wasm = await init();
-      const os = boot_webos();
+      try {
+        showStatus("[1/4] Loading ./pkg/webos.js & WASM binary...");
+        const wasm = await init();
 
-      const width = os.width();
-      const height = os.height();
-      const canvas = document.getElementById("os-canvas");
-      canvas.width = width;
-      canvas.height = height;
+        showStatus("[2/4] Booting WebOS kernel...");
+        const os = boot_webos();
 
-      const ctx = canvas.getContext("2d", { alpha: false });
-      const imgData = ctx.createImageData(width, height);
+        const width = os.width();
+        const height = os.height();
+        showStatus(`[3/4] Framebuffer ready (${width}x${height})...`);
 
-      function canvasCoords(e) {
-        const rect = canvas.getBoundingClientRect();
-        const scaleX = width / rect.width;
-        const scaleY = height / rect.height;
-        return {
-          x: Math.floor((e.clientX - rect.left) * scaleX),
-          y: Math.floor((e.clientY - rect.top) * scaleY),
-        };
-      }
+        const canvas = document.getElementById("os-canvas");
+        canvas.width = width;
+        canvas.height = height;
 
-      canvas.addEventListener("mousemove", (e) => {
-        const { x, y } = canvasCoords(e);
-        os.on_mouse_move(x, y);
-      });
+        const ctx = canvas.getContext("2d", { alpha: false });
+        const imgData = ctx.createImageData(width, height);
 
-      canvas.addEventListener("mousedown", (e) => {
-        canvas.focus();
-        const { x, y } = canvasCoords(e);
-        os.on_mouse_down(x, y, e.button);
-      });
+        function canvasCoords(e) {
+          const rect = canvas.getBoundingClientRect();
+          const scaleX = width / rect.width;
+          const scaleY = height / rect.height;
+          return {
+            x: Math.floor((e.clientX - rect.left) * scaleX),
+            y: Math.floor((e.clientY - rect.top) * scaleY),
+          };
+        }
 
-      window.addEventListener("mouseup", (e) => {
-        const { x, y } = canvasCoords(e);
-        os.on_mouse_up(x, y, e.button);
-      });
+        canvas.addEventListener("mousemove", (e) => {
+          const { x, y } = canvasCoords(e);
+          os.on_mouse_move(x, y);
+        });
 
-      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+        canvas.addEventListener("mousedown", (e) => {
+          canvas.focus();
+          const { x, y } = canvasCoords(e);
+          os.on_mouse_down(x, y, e.button);
+        });
 
-      canvas.addEventListener(
-        "wheel",
-        (e) => {
-          e.preventDefault();
-          os.on_wheel(Math.sign(e.deltaX), Math.sign(e.deltaY));
-        },
-        { passive: false }
-      );
+        window.addEventListener("mouseup", (e) => {
+          const { x, y } = canvasCoords(e);
+          os.on_mouse_up(x, y, e.button);
+        });
 
-      window.addEventListener("keydown", (e) => {
-        if (e.key === "F11") {
-          e.preventDefault();
-          if (!document.fullscreenElement) {
-            canvas.requestFullscreen().catch(() => {});
-          } else {
-            document.exitFullscreen().catch(() => {});
+        canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+        canvas.addEventListener(
+          "wheel",
+          (e) => {
+            e.preventDefault();
+            os.on_wheel(Math.sign(e.deltaX), Math.sign(e.deltaY));
+          },
+          { passive: false }
+        );
+
+        window.addEventListener("keydown", (e) => {
+          if (e.key === "F11") {
+            e.preventDefault();
+            if (!document.fullscreenElement) {
+              canvas.requestFullscreen().catch(() => {});
+            } else {
+              document.exitFullscreen().catch(() => {});
+            }
+            return;
           }
-          return;
+
+          if (document.activeElement !== canvas && document.activeElement !== document.body) {
+            return;
+          }
+
+          const ctrl = e.ctrlKey || e.metaKey;
+          if (ctrl && (e.key === "s" || e.key === "S")) {
+            e.preventDefault();
+            os.on_key(2001);
+            return;
+          }
+          if (ctrl && (e.key === "r" || e.key === "R")) {
+            e.preventDefault();
+            os.on_key(2002);
+            return;
+          }
+          if (ctrl && e.code === "Space") {
+            e.preventDefault();
+            os.on_key(1005);
+            return;
+          }
+
+          if (e.key === "Escape") { e.preventDefault(); os.on_key(27); return; }
+          if (e.key === "Backspace") { e.preventDefault(); os.on_key(8); return; }
+          if (e.key === "Delete") { e.preventDefault(); os.on_key(127); return; }
+          if (e.key === "Enter") { e.preventDefault(); os.on_key(13); return; }
+          if (e.key === "Tab") { e.preventDefault(); os.on_key(9); return; }
+          if (e.key === "ArrowUp") { e.preventDefault(); os.on_key(1001); return; }
+          if (e.key === "ArrowDown") { e.preventDefault(); os.on_key(1002); return; }
+          if (e.key === "ArrowLeft") { e.preventDefault(); os.on_key(1003); return; }
+          if (e.key === "ArrowRight") { e.preventDefault(); os.on_key(1004); return; }
+          if (e.key === "Home") { e.preventDefault(); os.on_key(1008); return; }
+          if (e.key === "End") { e.preventDefault(); os.on_key(1009); return; }
+
+          if (!ctrl && !e.altKey && e.key.length === 1) {
+            e.preventDefault();
+            os.on_key(e.key.charCodeAt(0));
+          }
+        });
+
+        let firstFrameDone = false;
+
+        function frame() {
+          try {
+            os.tick();
+
+            const ptr = os.framebuffer_ptr();
+            const len = os.framebuffer_len();
+            const view = new Uint8ClampedArray(wasm.memory.buffer, ptr, len * 4);
+            imgData.data.set(view);
+            ctx.putImageData(imgData, 0, 0);
+
+            if (!firstFrameDone) {
+              firstFrameDone = true;
+              document.getElementById("boot-log").style.display = "none";
+            }
+
+            requestAnimationFrame(frame);
+          } catch (err) {
+            showStatus("Frame Error: " + (err?.stack || err), true);
+          }
         }
 
-        if (document.activeElement !== canvas && document.activeElement !== document.body) {
-          return;
-        }
-
-        const ctrl = e.ctrlKey || e.metaKey;
-        if (ctrl && (e.key === "s" || e.key === "S")) {
-          e.preventDefault();
-          os.on_key(2001);
-          return;
-        }
-        if (ctrl && (e.key === "r" || e.key === "R")) {
-          e.preventDefault();
-          os.on_key(2002);
-          return;
-        }
-        if (ctrl && e.code === "Space") {
-          e.preventDefault();
-          os.on_key(1005);
-          return;
-        }
-
-        if (e.key === "Escape") { e.preventDefault(); os.on_key(27); return; }
-        if (e.key === "Backspace") { e.preventDefault(); os.on_key(8); return; }
-        if (e.key === "Delete") { e.preventDefault(); os.on_key(127); return; }
-        if (e.key === "Enter") { e.preventDefault(); os.on_key(13); return; }
-        if (e.key === "Tab") { e.preventDefault(); os.on_key(9); return; }
-        if (e.key === "ArrowUp") { e.preventDefault(); os.on_key(1001); return; }
-        if (e.key === "ArrowDown") { e.preventDefault(); os.on_key(1002); return; }
-        if (e.key === "ArrowLeft") { e.preventDefault(); os.on_key(1003); return; }
-        if (e.key === "ArrowRight") { e.preventDefault(); os.on_key(1004); return; }
-        if (e.key === "Home") { e.preventDefault(); os.on_key(1008); return; }
-        if (e.key === "End") { e.preventDefault(); os.on_key(1009); return; }
-
-        if (!ctrl && !e.altKey && e.key.length === 1) {
-          e.preventDefault();
-          os.on_key(e.key.charCodeAt(0));
-        }
-      });
-
-      function frame() {
-        os.tick();
-
-        const ptr = os.framebuffer_ptr();
-        const len = os.framebuffer_len();
-        const view = new Uint8ClampedArray(wasm.memory.buffer, ptr, len * 4);
-        imgData.data.set(view);
-        ctx.putImageData(imgData, 0, 0);
+        showStatus("[4/4] Starting render loop...");
+        canvas.focus();
         requestAnimationFrame(frame);
+      } catch (err) {
+        showStatus("Boot Error: " + (err?.stack || err), true);
       }
-
-      canvas.focus();
-      requestAnimationFrame(frame);
     }
 
     main();

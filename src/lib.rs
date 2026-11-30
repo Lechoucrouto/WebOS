@@ -20,9 +20,6 @@ use kernel::Kernel;
 use wasm_bindgen::prelude::*;
 use web_sys::window;
 
-#[global_allocator]
-static ALLOCATOR: allocator::LinkedListAllocator = allocator::LinkedListAllocator::new();
-
 struct WebHardware;
 
 impl Hardware for WebHardware {
