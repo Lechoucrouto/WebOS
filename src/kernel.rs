@@ -132,7 +132,10 @@ impl Kernel {
     }
 
     fn persist_settings(&mut self) {
-        let cfg = format!("brightness={}\nvolume={}\nresolution={}\n", self.brightness, self.volume, self.resolution);
+        let cfg = format!(
+            "brightness={}\nvolume={}\nresolution={}\n",
+            self.brightness, self.volume, self.resolution
+        );
         let _ = self.fs.write_str("C:/WebOS/settings.cfg", &cfg);
     }
 
@@ -248,8 +251,13 @@ impl Kernel {
             cursor_line: 0,
             cursor_col: 0,
             scroll_y: 0,
+            scroll_x: 0,
             status: String::from("Ctrl+S Save | Ctrl+R Build & Run"),
             built_wbo_path: None,
+            live_runtime: None,
+            live_size: (320, 220),
+            live_title: String::new(),
+            show_guides: false,
         }
     }
 
@@ -409,6 +417,35 @@ impl Kernel {
                 if !win.maximized {
                     win.w = (self.mouse_x - win.x).clamp(280, FB_WIDTH as i32 - win.x);
                     win.h = (self.mouse_y - win.y).clamp(180, FB_HEIGHT as i32 - TASKBAR_H - win.y);
+                }
+            }
+        }
+    }
+
+    pub fn on_wheel(&mut self, dx: i32, dy: i32) {
+        if self.reset_modal_stage > 0 || self.launcher_open {
+            return;
+        }
+        let mx = self.mouse_x;
+        let my = self.mouse_y;
+        if let Some(win) = self
+            .windows
+            .iter_mut()
+            .rev()
+            .find(|w| !w.minimized && w.frame_rect().contains(mx, my))
+        {
+            if win.subsystem == WboSubsystem::Editor {
+                if let Some(ed) = win.editor.as_mut() {
+                    if dy < 0 {
+                        ed.scroll_y = ed.scroll_y.saturating_sub(2);
+                    } else if dy > 0 && ed.scroll_y + 2 < ed.lines.len() {
+                        ed.scroll_y += 2;
+                    }
+                    if dx < 0 {
+                        ed.scroll_x = ed.scroll_x.saturating_sub(4);
+                    } else if dx > 0 {
+                        ed.scroll_x += 4;
+                    }
                 }
             }
         }
@@ -1617,6 +1654,10 @@ impl Kernel {
         }
     }
 
+    pub fn tick(&mut self, hw: &dyn Hardware) {
+        self.render(hw);
+    }
+
     pub fn render(&mut self, hw: &dyn Hardware) {
         let now_ms = hw.now_ms() as u64;
         let elapsed_ms = now_ms.saturating_sub(self.boot_time_ms);
@@ -2436,6 +2477,10 @@ impl Kernel {
 
         canvas.apply_brightness(brightness);
         canvas.draw_cursor(self.mouse_x, self.mouse_y);
+    }
+
+    pub fn framebuffer(&self) -> &[u32] {
+        &self.framebuffer
     }
 
     pub fn framebuffer_ptr(&self) -> *const u32 {
