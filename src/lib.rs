@@ -23,12 +23,6 @@ use web_sys::window;
 #[global_allocator]
 static ALLOCATOR: allocator::LinkedListAllocator = allocator::LinkedListAllocator::new();
 
-#[cfg(not(test))]
-#[panic_handler]
-fn panic(_info: &core::panic::PanicInfo) -> ! {
-    loop {}
-}
-
 struct WebHardware;
 
 impl Hardware for WebHardware {
