@@ -44,6 +44,7 @@ pub struct Kernel {
 
     brightness: u8,
     volume: u8,
+    pub resolution: u8,
 
     reset_modal_stage: u8,
     reset_input: String,
@@ -78,12 +79,15 @@ impl Kernel {
 
         let mut brightness: u8 = 100;
         let mut volume: u8 = 75;
+        let mut resolution: u8 = 100;
         if let Some(cfg) = fs.read_str("C:/WebOS/settings.cfg") {
             for line in cfg.lines() {
                 if let Some(v) = line.strip_prefix("brightness=") {
                     brightness = v.trim().parse::<u8>().unwrap_or(100).clamp(20, 100);
                 } else if let Some(v) = line.strip_prefix("volume=") {
                     volume = v.trim().parse::<u8>().unwrap_or(75).clamp(0, 100);
+                } else if let Some(v) = line.strip_prefix("resolution=") {
+                    resolution = v.trim().parse::<u8>().unwrap_or(100).clamp(10, 200);
                 }
             }
         }
@@ -101,6 +105,7 @@ impl Kernel {
             mouse_y: (FB_HEIGHT / 2) as i32,
             brightness,
             volume,
+            resolution,
             reset_modal_stage: 0,
             reset_input: String::new(),
             launcher_open: false,
@@ -117,8 +122,6 @@ impl Kernel {
             boot_time_ms: hw.uptime_ms(),
         };
 
-        let _ = kernel.exec_wbo("C:/WebOS/bin/Apps/Editor.wbo", Some((135, 36)));
-
         hw.serial_log("[WebOS] Booted v0.6.0 Persistent Storage + Settings.");
         kernel.println("WebOS v0.6.0 (#![no_std] Rust)");
         kernel.println("Persistent Storage enabled. Open Settings to configure OS.");
@@ -129,7 +132,7 @@ impl Kernel {
     }
 
     fn persist_settings(&mut self) {
-        let cfg = format!("brightness={}\nvolume={}\n", self.brightness, self.volume);
+        let cfg = format!("brightness={}\nvolume={}\nresolution={}\n", self.brightness, self.volume, self.resolution);
         let _ = self.fs.write_str("C:/WebOS/settings.cfg", &cfg);
     }
 
@@ -376,6 +379,10 @@ impl Kernel {
         } else if slider_id == 2 {
             let pct = ((rel * 100) / track_w) as u8;
             self.volume = pct.clamp(0, 100);
+            self.persist_settings();
+        } else if slider_id == 3 {
+            let pct = 10 + ((rel * 190) / track_w) as u8;
+            self.resolution = pct.clamp(10, 200);
             self.persist_settings();
         }
     }
@@ -642,7 +649,14 @@ impl Kernel {
             return;
         }
 
-        let reset_btn = Rect::new(client.x + 20, client.y + 220, 176, 32);
+        let res_hit = Rect::new(track_x - 8, client.y + 184, track_w + 16, 26);
+        if res_hit.contains(x, y) {
+            self.dragging_slider = Some(3);
+            self.update_settings_slider_from_mouse();
+            return;
+        }
+
+        let reset_btn = Rect::new(client.x + 20, client.y + 290, 176, 32);
         if reset_btn.contains(x, y) {
             self.reset_modal_stage = 1;
             self.reset_input.clear();
@@ -2082,26 +2096,43 @@ impl Kernel {
                     );
                     canvas.fill_circle(v_track.x + v_fill, v_track.y + 3, 7, rgba(240, 246, 252));
 
+                    canvas.draw_text(
+                        client.x + 20,
+                        client.y + 158,
+                        &format!("Resolution: {}%", self.resolution),
+                        rgba(230, 237, 243),
+                        panel_bg,
+                    );
+                    let r_track = Rect::new(track_x, client.y + 192, track_w, 6);
+                    canvas.fill_rect(r_track, rgba(10, 14, 20));
+                    canvas.stroke_rect(r_track, rgba(48, 54, 61));
+                    let r_fill = (((self.resolution.saturating_sub(10) as i32) * track_w) / 190).clamp(0, track_w);
                     canvas.fill_rect(
-                        Rect::new(client.x + 20, client.y + 158, track_w, 1),
+                        Rect::new(r_track.x, r_track.y, r_fill.max(4), r_track.h),
+                        rgba(210, 168, 255),
+                    );
+                    canvas.fill_circle(r_track.x + r_fill, r_track.y + 3, 7, rgba(240, 246, 252));
+
+                    canvas.fill_rect(
+                        Rect::new(client.x + 20, client.y + 228, track_w, 1),
                         rgba(48, 54, 61),
                     );
                     canvas.draw_text(
                         client.x + 20,
-                        client.y + 174,
+                        client.y + 244,
                         "Storage & System Recovery",
                         rgba(255, 123, 114),
                         panel_bg,
                     );
                     canvas.draw_text_scaled(
                         client.x + 20,
-                        client.y + 198,
+                        client.y + 268,
                         "Wipes all saved files, apps & settings.",
                         rgba(139, 148, 158),
                         1,
                     );
 
-                    let reset_btn = Rect::new(client.x + 20, client.y + 220, 176, 32);
+                    let reset_btn = Rect::new(client.x + 20, client.y + 290, 176, 32);
                     canvas.draw_win10_button(
                         reset_btn,
                         "Factory Reset...",

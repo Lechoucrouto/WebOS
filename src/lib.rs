@@ -25,16 +25,29 @@ impl Hardware for WebHardware {
         web_sys::console::log_1(&JsValue::from_str(msg));
     }
 
-    fn storage_save(&self, data: &str) {
+    fn storage_save(&self, data: &[u8]) {
+        use std::fmt::Write;
+        let mut s = String::with_capacity(data.len() * 2);
+        for &b in data {
+            write!(&mut s, "{:02x}", b).unwrap();
+        }
         if let Some(Ok(Some(storage))) = window().map(|w| w.local_storage()) {
-            let _ = storage.set_item("webos_fs_v1", data);
+            let _ = storage.set_item("webos_fs_v1", &s);
         }
     }
 
-    fn storage_load(&self) -> Option<String> {
-        window()
+    fn storage_load(&self) -> Option<Vec<u8>> {
+        let s = window()
             .and_then(|w| w.local_storage().ok().flatten())
-            .and_then(|s| s.get_item("webos_fs_v1").ok().flatten())
+            .and_then(|s| s.get_item("webos_fs_v1").ok().flatten())?;
+
+        if s.len() % 2 != 0 { return None; }
+        let mut vec = Vec::with_capacity(s.len() / 2);
+        for i in (0..s.len()).step_by(2) {
+            let byte = u8::from_str_radix(&s[i..i+2], 16).ok()?;
+            vec.push(byte);
+        }
+        Some(vec)
     }
 
     fn factory_reset(&self) {
@@ -42,7 +55,11 @@ impl Hardware for WebHardware {
             if let Ok(Some(storage)) = win.local_storage() {
                 let _ = storage.remove_item("webos_fs_v1");
             }
-            let _ = win.location().reload();
+            let loc = win.location();
+            // reload_with_forceget maps to a hard-refresh (Ctrl-Shift-R) in supported browsers
+            if loc.reload_with_forceget(true).is_err() {
+                let _ = loc.reload();
+            }
         }
     }
 }
@@ -95,6 +112,10 @@ impl WebOsHandle {
 
     pub fn height(&self) -> usize {
         gui::FB_HEIGHT
+    }
+
+    pub fn resolution(&self) -> u8 {
+        self.kernel.borrow().resolution
     }
 }
 
