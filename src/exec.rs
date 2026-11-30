@@ -820,7 +820,7 @@ impl DeclarativeRuntime {
                         text,
                         scale: *scale,
                         align: *align,
-                        color: *color,
+                        color: color,
                     },
                 });
             }
@@ -886,7 +886,7 @@ impl DeclarativeRuntime {
                     rect: slot,
                     kind: RenderedWidgetKind::Progress {
                         ratio_pct: pct,
-                        color: *color,
+                        color: color,
                     },
                 });
             }
@@ -894,7 +894,7 @@ impl DeclarativeRuntime {
                 let mut resolved_cmds = Vec::with_capacity(cmds.len());
                 for c in cmds {
                     match c {
-                        CanvasDrawCmd::Clear(col) => resolved_cmds.push((0, 0, 0, 0, 0, *col)),
+                        CanvasDrawCmd::Clear(col) => resolved_cmds.push((0, 0, 0, 0, 0, col)),
                         CanvasDrawCmd::Rect { x, y, w, h, color } => {
                             resolved_cmds.push((
                                 1,
@@ -902,7 +902,7 @@ impl DeclarativeRuntime {
                                 self.eval_expr(y).as_int() as i32,
                                 self.eval_expr(w).as_int() as i32,
                                 self.eval_expr(h).as_int() as i32,
-                                *color,
+                                color,
                             ));
                         }
                         CanvasDrawCmd::Circle { x, y, r, color } => {
@@ -912,7 +912,7 @@ impl DeclarativeRuntime {
                                 self.eval_expr(y).as_int() as i32,
                                 self.eval_expr(r).as_int() as i32,
                                 0,
-                                *color,
+                                color,
                             ));
                         }
                         CanvasDrawCmd::Line { x1, y1, x2, y2, color } => {
@@ -922,7 +922,7 @@ impl DeclarativeRuntime {
                                 self.eval_expr(y1).as_int() as i32,
                                 self.eval_expr(x2).as_int() as i32,
                                 self.eval_expr(y2).as_int() as i32,
-                                *color,
+                                color,
                             ));
                         }
                     }

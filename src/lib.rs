@@ -1,13 +1,22 @@
+#![no_std]
+
+extern crate alloc;
+
+pub mod allocator;
 pub mod exec;
+pub mod font;
 pub mod fs;
 pub mod gui;
 pub mod hal;
 pub mod kernel;
 
+use alloc::rc::Rc;
+use alloc::string::String;
+use alloc::vec::Vec;
+use core::cell::RefCell;
+use core::fmt::Write;
 use hal::Hardware;
 use kernel::Kernel;
-use std::cell::RefCell;
-use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 use web_sys::window;
 
@@ -26,7 +35,6 @@ impl Hardware for WebHardware {
     }
 
     fn storage_save(&self, data: &[u8]) {
-        use std::fmt::Write;
         let mut s = String::with_capacity(data.len() * 2);
         for &b in data {
             write!(&mut s, "{:02x}", b).unwrap();
@@ -41,10 +49,12 @@ impl Hardware for WebHardware {
             .and_then(|w| w.local_storage().ok().flatten())
             .and_then(|s| s.get_item("webos_fs_v1").ok().flatten())?;
 
-        if s.len() % 2 != 0 { return None; }
+        if s.len() % 2 != 0 {
+            return None;
+        }
         let mut vec = Vec::with_capacity(s.len() / 2);
         for i in (0..s.len()).step_by(2) {
-            let byte = u8::from_str_radix(&s[i..i+2], 16).ok()?;
+            let byte = u8::from_str_radix(&s[i..i + 2], 16).ok()?;
             vec.push(byte);
         }
         Some(vec)
@@ -56,7 +66,6 @@ impl Hardware for WebHardware {
                 let _ = storage.remove_item("webos_fs_v1");
             }
             let loc = win.location();
-            // reload_with_forceget maps to a hard-refresh (Ctrl-Shift-R) in supported browsers
             if loc.reload_with_forceget(true).is_err() {
                 let _ = loc.reload();
             }

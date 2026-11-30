@@ -119,7 +119,7 @@ impl Kernel {
             fs,
             explorer_dir: String::from("C:/usr"),
             selected_path: Some(String::from("C:/usr/snake.wbml")),
-            boot_time_ms: hw.uptime_ms(),
+            boot_time_ms: hw.uptime_ms() as u64,
         };
 
         hw.serial_log("[WebOS] Booted v0.6.0 Persistent Storage + Settings.");
@@ -248,7 +248,6 @@ impl Kernel {
             cursor_line: 0,
             cursor_col: 0,
             scroll_y: 0,
-            scroll_x: 0,
             status: String::from("Ctrl+S Save | Ctrl+R Build & Run"),
             built_wbo_path: None,
         }
@@ -820,8 +819,8 @@ impl Kernel {
                     break;
                 }
                 RenderedWidgetKind::Slider { bind, min, max, .. } => {
-                    let ratio = ((x - w.rect.x).clamp(0, w.rect.w) as i64) * (*max - *min);
-                    let new_val = *min + ratio / (w.rect.w.max(1) as i64);
+                    let ratio = ((x - w.rect.x).clamp(0, w.rect.w) as i64) * (max - min);
+                    let new_val = min + ratio / (w.rect.w.max(1) as i64);
                     rt.vars.insert(bind.clone(), Value::Int(new_val));
                     break;
                 }
@@ -1619,7 +1618,7 @@ impl Kernel {
     }
 
     pub fn render(&mut self, hw: &dyn Hardware) {
-        let now_ms = hw.uptime_ms();
+        let now_ms = hw.uptime_ms() as u64;
         let elapsed_ms = now_ms.saturating_sub(self.boot_time_ms);
         let blink_on = (now_ms / 500) % 2 == 0;
 
