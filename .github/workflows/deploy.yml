@@ -26,14 +26,17 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
+      - name: Install wasm-pack
+        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+
       - name: Compile Rust kernel to WebAssembly
-        run: cargo build --target wasm32-unknown-unknown --release
+        run: wasm-pack build --target web
 
       - name: Package static site
         run: |
-          mkdir -p dist/target/wasm32-unknown-unknown/release
+          mkdir -p dist
           cp index.html dist/index.html
-          cp target/wasm32-unknown-unknown/release/webos.wasm dist/target/wasm32-unknown-unknown/release/webos.wasm
+          cp -r pkg dist/pkg
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
