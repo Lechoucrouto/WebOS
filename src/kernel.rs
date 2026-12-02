@@ -958,12 +958,12 @@ impl Kernel {
                 }
                 return;
             }
-        
+
             if code == 1005 {
                 self.toggle_launcher();
                 return;
             }
-        
+
             if self.launcher_open {
                 match code {
                     27 => self.launcher_open = false,
@@ -989,13 +989,13 @@ impl Kernel {
                 }
                 return;
             }
-        
+
             let focused_subsys = self
                 .windows
                 .last()
                 .filter(|w| !w.minimized)
                 .map(|w| w.subsystem);
-        
+
             match focused_subsys {
                 Some(WboSubsystem::Editor) => self.on_editor_key(code),
                 Some(WboSubsystem::Terminal) => self.on_terminal_key(code, hw),
@@ -1670,7 +1670,7 @@ impl Kernel {
 
     pub fn tick(&mut self, hw: &dyn Hardware) {
         self.render(hw);
-        self.browser.draw(&mut gfx);
+        self.browser.draw(&mut self.framebuffer, self.width as usize);
     }
 
     pub fn render(&mut self, hw: &dyn Hardware) {
