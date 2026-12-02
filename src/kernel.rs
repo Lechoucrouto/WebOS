@@ -5,6 +5,7 @@ use crate::exec::{
     WboExecutable, WboSubsystem,
 };
 use crate::fs::FileSystem;
+use crate::browser::Aluminum;
 use crate::gui::{
     rgba, Canvas, EditorState, IconKind, Rect, Window, CHAR_H, CHAR_W, FB_HEIGHT, FB_WIDTH,
     TASKBAR_H, TITLEBAR_H,
@@ -37,6 +38,7 @@ pub struct Kernel {
     dragging_win_id: Option<usize>,
     resizing_win_id: Option<usize>,
     dragging_slider: Option<u8>,
+    pub browser: Aluminum,
     drag_offset_x: i32,
     drag_offset_y: i32,
     mouse_x: i32,
@@ -105,6 +107,7 @@ impl Kernel {
             mouse_y: (FB_HEIGHT / 2) as i32,
             brightness,
             volume,
+            browser: Aluminum::new(20, 20),
             resolution,
             reset_modal_stage: 0,
             reset_input: String::new(),

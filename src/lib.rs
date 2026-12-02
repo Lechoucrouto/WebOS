@@ -5,6 +5,7 @@ extern crate alloc;
 pub mod allocator;
 pub mod exec;
 pub mod font;
+pub mod browser;
 pub mod fs;
 pub mod gui;
 pub mod hal;
