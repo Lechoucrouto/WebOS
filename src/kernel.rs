@@ -480,6 +480,13 @@ impl Kernel {
     }
 
     pub fn on_mouse_down(&mut self, x: i32, y: i32, button: u32, hw: &dyn Hardware) {
+        let b = &mut self.browser;
+        if x >= b.x && x <= b.x + b.width as i32 && y >= b.y && y <= b.y + b.height as i32 {
+            b.is_focused = true;
+        } else {
+            b.is_focused = false;
+        }
+
         self.on_mouse_move(x, y);
         if button != 0 {
             return;
@@ -914,83 +921,87 @@ impl Kernel {
     }
 
     pub fn on_key(&mut self, code: u32, hw: &dyn Hardware) {
-        if self.reset_modal_stage > 0 {
-            match code {
-                27 => {
-                    self.reset_modal_stage = 0;
-                    self.reset_input.clear();
-                }
-                13 => {
-                    if self.reset_modal_stage == 1 {
-                        self.reset_modal_stage = 2;
+        if self.browser.is_focused {
+            self.browser.on_key(code);
+        } else {
+            if self.reset_modal_stage > 0 {
+                match code {
+                    27 => {
+                        self.reset_modal_stage = 0;
                         self.reset_input.clear();
-                    } else if self.reset_modal_stage == 2
-                        && self.reset_input == FACTORY_RESET_PHRASE
-                    {
-                        hw.factory_reset();
                     }
-                }
-                8 => {
-                    if self.reset_modal_stage == 2 {
-                        self.reset_input.pop();
+                    13 => {
+                        if self.reset_modal_stage == 1 {
+                            self.reset_modal_stage = 2;
+                            self.reset_input.clear();
+                        } else if self.reset_modal_stage == 2
+                            && self.reset_input == FACTORY_RESET_PHRASE
+                        {
+                            hw.factory_reset();
+                        }
                     }
-                }
-                32..=126 => {
-                    if self.reset_modal_stage == 2 {
-                        if let Some(ch) = char::from_u32(code) {
-                            if self.reset_input.len() < 32 {
-                                self.reset_input.push(ch);
+                    8 => {
+                        if self.reset_modal_stage == 2 {
+                            self.reset_input.pop();
+                        }
+                    }
+                    32..=126 => {
+                        if self.reset_modal_stage == 2 {
+                            if let Some(ch) = char::from_u32(code) {
+                                if self.reset_input.len() < 32 {
+                                    self.reset_input.push(ch);
+                                }
                             }
                         }
                     }
+                    _ => {}
                 }
-                _ => {}
+                return;
             }
-            return;
-        }
-
-        if code == 1005 {
-            self.toggle_launcher();
-            return;
-        }
-
-        if self.launcher_open {
-            match code {
-                27 => self.launcher_open = false,
-                13 => {
-                    let matches = self.matching_launcher_apps();
-                    if let Some((_, exe_path)) = matches.first() {
-                        let path_clone = exe_path.clone();
-                        self.launcher_open = false;
-                        let _ = self.exec_wbo(&path_clone, None);
-                    }
-                }
-                8 => {
-                    self.launcher_query.pop();
-                }
-                32..=126 => {
-                    if let Some(ch) = char::from_u32(code) {
-                        if self.launcher_query.len() < 22 {
-                            self.launcher_query.push(ch);
+        
+            if code == 1005 {
+                self.toggle_launcher();
+                return;
+            }
+        
+            if self.launcher_open {
+                match code {
+                    27 => self.launcher_open = false,
+                    13 => {
+                        let matches = self.matching_launcher_apps();
+                        if let Some((_, exe_path)) = matches.first() {
+                            let path_clone = exe_path.clone();
+                            self.launcher_open = false;
+                            let _ = self.exec_wbo(&path_clone, None);
                         }
                     }
+                    8 => {
+                        self.launcher_query.pop();
+                    }
+                    32..=126 => {
+                        if let Some(ch) = char::from_u32(code) {
+                            if self.launcher_query.len() < 22 {
+                                self.launcher_query.push(ch);
+                            }
+                        }
+                    }
+                    _ => {}
                 }
+                return;
+            }
+        
+            let focused_subsys = self
+                .windows
+                .last()
+                .filter(|w| !w.minimized)
+                .map(|w| w.subsystem);
+        
+            match focused_subsys {
+                Some(WboSubsystem::Editor) => self.on_editor_key(code),
+                Some(WboSubsystem::Terminal) => self.on_terminal_key(code, hw),
+                Some(WboSubsystem::DeclarativeApp) => self.on_declarative_key(code),
                 _ => {}
             }
-            return;
-        }
-
-        let focused_subsys = self
-            .windows
-            .last()
-            .filter(|w| !w.minimized)
-            .map(|w| w.subsystem);
-
-        match focused_subsys {
-            Some(WboSubsystem::Editor) => self.on_editor_key(code),
-            Some(WboSubsystem::Terminal) => self.on_terminal_key(code, hw),
-            Some(WboSubsystem::DeclarativeApp) => self.on_declarative_key(code),
-            _ => {}
         }
     }
 
@@ -1659,6 +1670,7 @@ impl Kernel {
 
     pub fn tick(&mut self, hw: &dyn Hardware) {
         self.render(hw);
+        self.browser.draw(&mut gfx);
     }
 
     pub fn render(&mut self, hw: &dyn Hardware) {
