@@ -481,7 +481,7 @@ impl Kernel {
 
     pub fn on_mouse_down(&mut self, x: i32, y: i32, button: u32, hw: &dyn Hardware) {
         let b = &mut self.browser;
-        if x >= b.x && x <= b.x + b.width as i32 && y >= b.y && y <= b.y + b.height as i32 {
+        if x >= b.x as i32 && x <= (b.x + b.width) as i32 && y >= b.y as i32 && y <= (b.y + b.height) as i32 {
             b.is_focused = true;
         } else {
             b.is_focused = false;
@@ -1670,7 +1670,7 @@ impl Kernel {
 
     pub fn tick(&mut self, hw: &dyn Hardware) {
         self.render(hw);
-        self.browser.draw(&mut self.framebuffer, self.width as usize);
+        self.browser.draw(&mut self.framebuffer, self.width() as usize);
     }
 
     pub fn render(&mut self, hw: &dyn Hardware) {
